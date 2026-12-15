@@ -1,4 +1,5 @@
 import os
+import sys
 import warnings
 
 os.environ['PYGAME_HIDE_SUPPORT_PROMPT'] = '1'
@@ -7,13 +8,14 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 import flet as ft
 
 from screens.generator_screen import GeneratorScreen
+from core.debug_log import global_exception_handler
 
 class App:
     def __init__(self, page: ft.Page):
         self.page = page
         self.page.title = "PANDA (Python Automating Numerical Dot Algorithm)"
 
-        self.version = "v0.1.0"
+        self.version = "v0.1.2"
 
         self.generator_screen = GeneratorScreen(self)
 
@@ -69,4 +71,8 @@ async def main(page: ft.Page):
     await app.init()
 
 if __name__ == "__main__":
-    ft.run(main)
+    try:
+        ft.run(main)
+    except Exception as e:
+        global_exception_handler(type(e), e, e.__traceback__)
+        raise

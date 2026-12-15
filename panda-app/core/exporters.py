@@ -23,8 +23,11 @@ def handle_save_config(screen, e):
             config = {
                 "mode": screen.radio_group.value,
                 "spatial_type": screen.spatial_dropdown.value,
+                "win_size": screen.window_settings.value,
                 "size_type": screen.size_dropdown.value,
                 "color_scheme": screen.color_dropdown.value,
+                "background_color": screen.background_color.color,
+                "dots_color": screen.dot_color.color,
                 "sd_ratio": screen.sd_slider.value,
                 "min_dist_enabled": screen.min_dist_checkbox.value,
                 "min_dist_value": screen.min_dist_slider.value,
@@ -78,6 +81,9 @@ def handle_load_config(screen, e):
                 screen.radio_group.value = config["mode"]
                 screen.handle_type_change(None)
 
+            if "win_size" in config:
+                screen.window_settings.value = config["win_size"]
+
             if "spatial_type" in config:
                 screen.spatial_dropdown.value = config["spatial_type"]
             if "size_type" in config:
@@ -85,6 +91,11 @@ def handle_load_config(screen, e):
             if "color_scheme" in config:
                 screen.color_dropdown.value = config["color_scheme"]
                 screen.handle_color_change(None)
+
+            if "background_color" in config:
+                screen.background_color.color = config["background_color"]
+            if "dots_color" in config:
+                screen.dot_color.color = config["dots_color"]
 
             if "sd_ratio" in config:
                 screen.sd_slider.value = config["sd_ratio"]
@@ -142,6 +153,11 @@ def handle_load_config(screen, e):
                     screen.theme_menu_btn.content.value = "Theme: System"
                     screen.theme_menu_btn.leading = ft.Icon(ft.Icons.BRIGHTNESS_AUTO)
 
+            screen.background_color.update()
+            screen.dot_color.update()
+            screen.type_back_color.value = screen.background_color.color
+            screen.type_dot_color.value = screen.dot_color.color
+
             screen.update()
             screen.info_text.value = f"Configuration loaded successfully from {os.path.basename(file_path)}"
             screen.update()
@@ -150,17 +166,46 @@ def handle_load_config(screen, e):
             screen.info_text.value = f"Config Load Error: {str(ex)}"
             screen.update()
 
+def flet_color_to_rgb(color_str):
+    if not color_str:
+        return (0, 0, 0)
+    
+    color_str = str(color_str).strip()
+    
+    if color_str.startswith("#") and len(color_str) == 9:
+        hex_rgb = color_str[3:]
+    elif len(color_str) == 8:  
+        hex_rgb = color_str[2:]
+    elif color_str.startswith("#") and len(color_str) == 7:  
+        hex_rgb = color_str[1:]
+    else:
+        hex_rgb = "000000"
+        
+    try:
+        r = int(hex_rgb[0:2], 16)
+        g = int(hex_rgb[2:4], 16)
+        b = int(hex_rgb[4:6], 16)
+        return (r, g, b)
+    except Exception:
+        return (0, 0, 0)
+
 def save_current_stimulus_png(screen, folder_path: str):
     if not screen.generated_datasets:
         return
 
     try:
-        img_size = 700
-        center_x = img_size / 2
-        center_y = img_size / 2
+        window_val = getattr(screen.window_settings, "value", None) or "200, 200"
+        parts = [int(p.strip()) for p in str(window_val).split(",")]
+        base_w, base_h = parts[0], parts[1]
 
-        bg_color = "white" if screen.generator.color == 'black' else "black"
-        dot_color = "black" if screen.generator.color == 'black' else "white"
+        SCALE = 4
+        width = base_w * SCALE
+        height = base_h * SCALE
+        center_x = width / 2
+        center_y = height / 2
+
+        bg_color = flet_color_to_rgb(screen.canvas_container.bgcolor)
+        dot_color = flet_color_to_rgb(screen.generator.color)
 
         spatial_type = screen.spatial_dropdown.value
         size_type = screen.size_dropdown.value
@@ -168,18 +213,21 @@ def save_current_stimulus_png(screen, folder_path: str):
         idx = screen.current_index
         item = screen.generated_datasets[idx]
 
-        image = Image.new("RGB", (img_size, img_size), bg_color)
+        image = Image.new("RGB", (width, height), bg_color)
         draw = ImageDraw.Draw(image)
 
         for pos, r in zip(item["positions"], item["radii"]):
-            x = center_x + pos[0]
-            y = center_y - pos[1]
-            scaled_r = max(2.0, r)
+            x = center_x + (pos[0] * SCALE)
+            y = center_y - (pos[1] * SCALE)
+            scaled_r = max(2.0 * SCALE, r * SCALE)
+            
             draw.ellipse(
                 [x - scaled_r, y - scaled_r, x + scaled_r, y + scaled_r], 
                 fill=dot_color, 
                 outline=dot_color
             )
+
+        image = image.resize((base_w, base_h), Image.Resampling.LANCZOS)
 
         num_elem = item['num']
         base_filename = f"stimulus_{idx + 1}_N{num_elem}_{spatial_type}_{size_type}"
@@ -193,7 +241,9 @@ def save_current_stimulus_png(screen, folder_path: str):
             "num_elements": num_elem,
             "spatial_type": spatial_type,
             "size_type": size_type,
-            **metrics
+            **metrics,
+            "background_color": screen.canvas_container.bgcolor,
+            "dots_color": screen.generator.color,
         }
         
         df = pd.DataFrame([row_data])
@@ -207,32 +257,45 @@ def save_current_stimulus_png(screen, folder_path: str):
         screen.info_text.value = f"Single Export Error: {str(ex)}"
         screen.update()
 
+
 def save_all(screen, folder_path: str):
     try:
         exported_rows = []
-        img_size = 700
-        center_x = img_size / 2
-        center_y = img_size / 2
+        window_val = getattr(screen.window_settings, "value", None)
+        if not window_val:
+            window_val = "200, 200"  
+            
+        parts = [int(p.strip()) for p in str(window_val).split(",")]
+        base_w, base_h = parts[0], parts[1]
 
-        bg_color = "white" if screen.generator.color == 'black' else "black"
-        dot_color = "black" if screen.generator.color == 'black' else "white"
+        SCALE = 4
+        width = base_w * SCALE
+        height = base_h * SCALE
+        center_x = width / 2
+        center_y = height / 2
+
+        bg_color = flet_color_to_rgb(screen.canvas_container.bgcolor)
+        dot_color = flet_color_to_rgb(screen.generator.color)
 
         spatial_type = screen.spatial_dropdown.value
         size_type = screen.size_dropdown.value
 
         for idx, item in enumerate(screen.generated_datasets):
-            image = Image.new("RGB", (img_size, img_size), bg_color)
+            image = Image.new("RGB", (width, height), bg_color)
             draw = ImageDraw.Draw(image)
 
             for pos, r in zip(item["positions"], item["radii"]):
-                x = center_x + pos[0]
-                y = center_y - pos[1]
-                scaled_r = max(2.0, r)
+                x = center_x + (pos[0] * SCALE)
+                y = center_y - (pos[1] * SCALE)
+                scaled_r = max(2.0 * SCALE, r * SCALE)
+                
                 draw.ellipse(
                     [x - scaled_r, y - scaled_r, x + scaled_r, y + scaled_r], 
                     fill=dot_color, 
                     outline=dot_color
                 )
+
+            image = image.resize((base_w, base_h), Image.Resampling.LANCZOS)
 
             num_elem = item['num']
             filename = f"stimulus_{idx + 1}_N{num_elem}_{spatial_type}_{size_type}.png"
@@ -269,10 +332,17 @@ def reset_all(screen, e):
     
     screen.spatial_dropdown.value = "CH"
     screen.size_dropdown.value = "TA"
-    screen.color_dropdown.value = "black_on_white"
+    screen.color_dropdown.value = "none"
+
+    screen.background_color.color = "#ffffff"
+    screen.dot_color.color = "#000000"
+    screen.type_back_color.value = screen.background_color.color
+    screen.type_dot_color.value = screen.dot_color.color
+    screen.background_color.update()
+    screen.dot_color.update()
     
     screen.canvas_container.bgcolor = ft.Colors.WHITE
-    screen.generator.color = 'black'
+    screen.generator.color = ft.Colors.BLACK
     screen.prev_btn.icon_color = ft.Colors.BLACK
     screen.next_btn.icon_color = ft.Colors.BLACK
     screen.index_label.color = ft.Colors.BLACK
@@ -286,6 +356,7 @@ def reset_all(screen, e):
     screen.min_dist_slider.value = 1.0
     screen.min_dist_slider.label = "MD: 1.00"
 
+    screen.window_settings.value = "700, 700"
     screen.TA_settings.value = "30000.0"
     screen.CH_settings.value = "120000.0"
     screen.anchor_n.value = "3"
