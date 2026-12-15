@@ -70,7 +70,7 @@ def parse_and_validate_inputs(screen):
             raise ValueError("Min and Max fields cannot be empty!")
 
         min_v, max_v = int(min_str), int(max_str)
-        if min_v < 3:
+        if min_v < 3 and s_type == "CH":
             raise ValueError("Min value cannot be less than 3!")
         if max_v > 50:
             raise ValueError("Max value cannot be greater than 50!")
