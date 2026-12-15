@@ -104,7 +104,7 @@ def parse_and_validate_inputs(screen):
         if not n_str:
             raise ValueError("Field N cannot be empty!")
         n = int(n_str)
-        if not (3 <= n <= 50):
+        if s_type == "CH" and not (3 <= n <= 50):
             raise ValueError("Value N must be between 3 and 50!")
         n_values = [n] * count
 
@@ -121,7 +121,7 @@ def parse_and_validate_inputs(screen):
             if not item.isdigit():
                 raise ValueError(f"Invalid item '{item}' in list!")
             val = int(item)
-            if not (3 <= val <= 50):
+            if s_type == "CH" and not (3 <= val <= 50):
                 raise ValueError(
                     f"Number {val} in list must be between 3 and 50!"
                 )
