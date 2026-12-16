@@ -198,7 +198,7 @@ def save_current_stimulus_png(screen, folder_path: str):
         parts = [int(p.strip()) for p in str(window_val).split(",")]
         base_w, base_h = parts[0], parts[1]
 
-        SCALE = 2
+        SCALE = 1
         width = base_w * SCALE
         height = base_h * SCALE
         center_x = width / 2
@@ -268,7 +268,7 @@ def save_all(screen, folder_path: str):
         parts = [int(p.strip()) for p in str(window_val).split(",")]
         base_w, base_h = parts[0], parts[1]
 
-        SCALE = 2
+        SCALE = 1
         width = base_w * SCALE
         height = base_h * SCALE
         center_x = width / 2
