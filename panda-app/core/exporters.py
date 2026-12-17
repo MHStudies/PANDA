@@ -224,10 +224,10 @@ def save_current_stimulus_png(screen, folder_path: str):
             draw.ellipse(
                 [x - scaled_r, y - scaled_r, x + scaled_r, y + scaled_r], 
                 fill=dot_color, 
-                outline=dot_color
+                #outline=dot_color
             )
 
-        image = image.resize((base_w, base_h), Image.Resampling.LANCZOS)
+        #image = image.resize((base_w, base_h), Image.Resampling.LANCZOS)
 
         num_elem = item['num']
         base_filename = f"stimulus_{idx + 1}_N{num_elem}_{spatial_type}_{size_type}"
@@ -292,10 +292,10 @@ def save_all(screen, folder_path: str):
                 draw.ellipse(
                     [x - scaled_r, y - scaled_r, x + scaled_r, y + scaled_r], 
                     fill=dot_color, 
-                    outline=dot_color
+                    #outline=dot_color
                 )
 
-            image = image.resize((base_w, base_h), Image.Resampling.LANCZOS)
+            #image = image.resize((base_w, base_h), Image.Resampling.LANCZOS)
 
             num_elem = item['num']
             filename = f"stimulus_{idx + 1}_N{num_elem}_{spatial_type}_{size_type}.png"
